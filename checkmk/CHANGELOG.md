@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.5.0p21
+
+- Checkmk Community 2.5.0p21 (automatisch aus Docker Hub übernommen)
+
 ## 2.5.0p20
 
 - Checkmk Community 2.5.0p20 (automatisch aus Docker Hub übernommen)

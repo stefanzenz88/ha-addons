@@ -254,6 +254,8 @@ server wlan-inner {
     if not os.path.exists(f'{RADDB}/mods-config/files/authorize'):
         open(f'{RADDB}/mods-config/files/authorize', 'w').write('')
 
+INVF = os.environ.get('INVF', '/data/inventar_cache.json')
+
 def inventar():
     d = http(f'{HA}/api/services/todo/get_items?return_response', {'entity_id': 'todo.netzwerk_gerate', 'status': ['needs_action', 'completed']}, auth=True)
     items = d['service_response']['todo.netzwerk_gerate']['items']
@@ -266,7 +268,40 @@ def inventar():
         namen[mac] = it['summary'].split(' · ')[0].replace('⏳ ', '').replace('⛔ ', '').strip()
         if it.get('status') == 'completed' and not it['summary'].startswith('⛔'):
             erlaubt.add(mac)
+    try:
+        json.dump({'erlaubt': sorted(erlaubt), 'namen': namen, 'zeit': int(time.time())}, open(INVF, 'w'))
+    except Exception as x:
+        log('Inventar-Cache nicht gespeichert:', repr(x))
     return erlaubt, namen
+
+def inventar_beim_start(warten=300, takt=10):
+    # Nach einem HA-Neustart startet die App oft vor Home Assistant (502/Verbindungsfehler).
+    # Erst bis zu `warten` Sekunden auf HA warten, dann mit dem zuletzt gespeicherten Inventar starten.
+    ende = time.time() + warten
+    while True:
+        try:
+            return inventar()
+        except Exception as x:
+            fehler = repr(x)
+        if time.time() >= ende:
+            break
+        log('Home Assistant noch nicht erreichbar (' + fehler + ') – neuer Versuch in', takt, 's')
+        time.sleep(takt)
+    try:
+        c = json.load(open(INVF))
+        alter = (time.time() - c.get('zeit', 0)) / 3600
+        log(f'Home Assistant nicht erreichbar – starte mit gespeichertem Inventar ({len(c["erlaubt"])} Geräte, {alter:.1f} h alt), Abgleich folgt automatisch')
+        return set(c['erlaubt']), c.get('namen', {})
+    except Exception:
+        pass
+    # ohne Cache nicht mit leerer Liste starten (würde alle Geräte ablehnen) – weiter warten
+    log('Kein gespeichertes Inventar vorhanden – warte weiter auf Home Assistant')
+    while True:
+        time.sleep(takt * 3)
+        try:
+            return inventar()
+        except Exception as x:
+            log('Home Assistant noch nicht erreichbar:', repr(x))
 
 STAMM_LISTE = OPT.get('benutzer_liste') or 'todo.netz_radius_benutzer'
 STAMM = {}
@@ -444,10 +479,10 @@ def wlan_benutzer_schreiben():
 
 NAMEN = {}
 ZERT = []
-def sync():
+def sync(start=False):
     global NAMEN
     wlan_neu = wlan_benutzer_schreiben() if APS else False
-    erlaubt, NAMEN = inventar()
+    erlaubt, NAMEN = inventar_beim_start() if start else inventar()
     zeilen = ['# automatisch aus todo.netzwerk_gerate – nicht von Hand ändern']
     for mac in sorted(erlaubt):
         for v in varianten(mac):
@@ -775,7 +810,7 @@ def main():
         for z in ZERT:
             log('Zertifikat:', z)
     config_schreiben()
-    anzahl, _ = sync()
+    anzahl, _ = sync(start=True)
     log(f'Inventar: {anzahl} freigegebene Geräte; Switches: {", ".join(f"{n} ({i})" for i, n in SWITCHES.items())}')
     if APS and PROFIL_PORT:
         threading.Thread(target=profil_server, daemon=True).start()

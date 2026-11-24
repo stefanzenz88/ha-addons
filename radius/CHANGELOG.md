@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.3.1
+- Start nach HA-Neustart robust: Ist Home Assistant noch nicht erreichbar (z. B. 502 Bad Gateway), wartet die App bis zu 5 Minuten statt abzustürzen; danach startet sie mit dem zuletzt gespeicherten Inventar (`/data/inventar_cache.json`) und gleicht automatisch ab, sobald HA da ist. Ohne gespeichertes Inventar wird weiter gewartet statt mit leerer Liste alle Geräte abzulehnen.
+
 ## 1.3.0
 - Benutzerverwaltung mit Stammdaten in `todo.netz_radius_benutzer` (Vorname, Nachname, E-Mail, Telefon, Firma, Grund, aktiv, gültig bis) – gepflegt über die Dashboard-Karte; Kennwörter nie in HA.
 - Zugangsanfrage per Formular `http://<HA-IP>:8098/anfrage` (Spam-Falle, max. 3 Anfragen/Stunde je Gerät, max. 10 offene) → Ereignis `netz_radius_anfrage` für die Freigabe-Pushes.

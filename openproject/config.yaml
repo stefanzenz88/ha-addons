@@ -1,0 +1,32 @@
+name: OpenProject
+version: "18.0.1"
+slug: openproject
+description: OpenProject Community – Projektmanagement (Arbeitspakete, Gantt, Boards, Zeiterfassung), All-in-One mit eigener PostgreSQL
+url: https://github.com/stefanzenz88/ha-addons/tree/main/openproject
+arch:
+  - amd64
+init: false
+startup: application
+boot: auto
+ports:
+  80/tcp: 8099
+ports_description:
+  80/tcp: OpenProject-Weboberfläche
+webui: "http://[HOST]:[PORT:80]/"
+# PostgreSQL-Daten und Anhänge bleiben über Updates/Neubau erhalten (Host: /addon_configs/<repo>_openproject)
+map:
+  - type: addon_config
+    path: /var/openproject
+    read_only: false
+# Datenbank läuft im Container – Backup nur im gestoppten Zustand, sonst inkonsistent
+backup: cold
+options:
+  host_name: "10.0.0.245:8099"
+  https: false
+  language: de
+  web_workers: 1
+schema:
+  host_name: str
+  https: bool
+  language: list(de|en)
+  web_workers: int(1,4)
